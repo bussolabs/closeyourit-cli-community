@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.45.2] - 2026-11-29
+
+### Corretto
+
+- **`personal run` passa gli argomenti nell'ordine scritto.** Con lo stesso valore ripetuto dopo `--`, come `cyi personal run -- echo b a b a`, il comando lanciato li riceve nell'ordine scritto, come con `cyi run`. (CYCL-88)
+
 ## [0.45.1] - 2026-11-23
 
 ### Modificato

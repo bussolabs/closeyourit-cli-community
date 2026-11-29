@@ -87,6 +87,12 @@ describe('run: arguments after --', () => {
     )
   })
 
+  it('passes repeated arguments in the written order (CYCL-88)', async () => {
+    await runExpectingExit(Run, ['-p', PID, '-e', 'development', '--', 'echo', 'b', 'a', 'b', 'a'], 0)
+
+    expect(vi.mocked(runCommand)).toHaveBeenCalledWith('echo', ['b', 'a', 'b', 'a'], expect.anything())
+  })
+
   it('leaves a second -- to the child as well', async () => {
     await runExpectingExit(Run, ['-p', PID, '-e', 'development', '--', 'pnpm', 'test', '--', '--coverage'], 0)
 

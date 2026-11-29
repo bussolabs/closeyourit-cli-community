@@ -1,4 +1,5 @@
 import {BaseCommand} from '../../base'
+import {childCommand} from '../../lib/child-command'
 import {mergeSecretsIntoEnv, skippedSecretsWarning} from '../../lib/protected-env'
 import {runCommand} from '../../lib/subprocess'
 
@@ -17,7 +18,8 @@ export default class PersonalRun extends BaseCommand {
 
   async run(): Promise<unknown> {
     const {argv} = await this.parse(PersonalRun)
-    const parts = argv as string[]
+    // Same rule as `cyi run`: oclif's `argv` re-sorts repeated tokens, the raw line after `--` does not.
+    const parts = childCommand(this.argv, argv as string[])
     if (parts.length === 0) {
       this.error('Provide a command to run after `--`, e.g. `cyi personal run -- printenv`', {exit: 1})
     }

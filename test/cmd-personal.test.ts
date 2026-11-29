@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {apiMock, resetApiMock} from './helpers/api-mock'
-import {apiError, envelope, run, runCaptured, runExpectingExit} from './helpers/command'
+import {PID, apiError, envelope, run, runCaptured, runExpectingExit} from './helpers/command'
 
 vi.mock('../src/lib/api', async (io) => {
   const actual = await io<typeof import('../src/lib/api')>()
@@ -29,6 +29,7 @@ import PersonalImport from '../src/commands/personal/import'
 import PersonalList from '../src/commands/personal/list'
 import PersonalRun from '../src/commands/personal/run'
 import PersonalSet from '../src/commands/personal/set'
+import Run from '../src/commands/run'
 
 // TOP-LEVEL endpoint: no /projects/:id, no ?environment= — the personal vault is flat and scoped to [account, organization].
 const base = '/cli/v1/personal_secrets'
@@ -246,6 +247,46 @@ describe('personal run', () => {
   it('without a command after -- exits non-zero', async () => {
     const {message} = await runExpectingExit(PersonalRun, [])
     expect(message).toContain('command to run')
+  })
+})
+
+describe('personal run: arguments after --', () => {
+  beforeEach(() => {
+    apiMock.get.mockResolvedValue(envelope({}))
+    vi.mocked(runCommand).mockReset().mockResolvedValue(0)
+  })
+
+  it('passes repeated arguments in the written order (CYCL-88)', async () => {
+    await runExpectingExit(PersonalRun, ['--', 'echo', 'b', 'a', 'b', 'a'], 0)
+
+    expect(vi.mocked(runCommand)).toHaveBeenCalledWith('echo', ['b', 'a', 'b', 'a'], expect.anything())
+  })
+
+  it('passes the child the same repeated arguments, in the same order, as `cyi run` does', async () => {
+    const child = ['bin/rails', 'server', '-p', '3021', '-e', 'test', '-p', '3021']
+    await runExpectingExit(Run, ['-p', PID, '-e', 'development', '--', ...child], 0)
+    await runExpectingExit(PersonalRun, ['--', ...child], 0)
+
+    const [projectCall, personalCall] = vi.mocked(runCommand).mock.calls
+    expect(projectCall.slice(0, 2)).toEqual(['bin/rails', child.slice(1)])
+    expect(personalCall.slice(0, 2)).toEqual(projectCall.slice(0, 2))
+  })
+
+  it('leaves a second -- to the child as well', async () => {
+    await runExpectingExit(PersonalRun, ['--', 'pnpm', 'test', '--', '--coverage'], 0)
+
+    expect(vi.mocked(runCommand)).toHaveBeenCalledWith('pnpm', ['test', '--', '--coverage'], expect.anything())
+  })
+
+  it('with -- but no command after it exits non-zero', async () => {
+    const {message} = await runExpectingExit(PersonalRun, ['--'])
+    expect(message).toContain('command to run')
+  })
+
+  it('without -- still runs the plain arguments as today', async () => {
+    await runExpectingExit(PersonalRun, ['printenv', 'OPENAI_API_KEY'], 0)
+
+    expect(vi.mocked(runCommand)).toHaveBeenCalledWith('printenv', ['OPENAI_API_KEY'], expect.anything())
   })
 })
 

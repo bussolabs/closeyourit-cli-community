@@ -1,19 +1,7 @@
 import {BaseCommand, environmentFlag, projectFlag} from '../base'
+import {childCommand} from '../lib/child-command'
 import {mergeSecretsIntoEnv, skippedSecretsWarning} from '../lib/protected-env'
 import {runCommand} from '../lib/subprocess'
-
-/**
- * The child command + its args, taken from the raw command line starting after the first `--`.
- *
- * oclif's own `argv` can't be used: the parser re-sorts the tokens by the FIRST position the same
- * text has on the line, so `-- echo -p 3021` comes back as `['-p', 'echo', '3021']` and we would
- * spawn `-p` (CYCL-63). Without a `--` there is nothing to protect: oclif's `argv` already holds
- * the plain arguments.
- */
-function childCommand(raw: string[], parsed: string[]): string[] {
-  const separator = raw.indexOf('--')
-  return separator === -1 ? parsed : raw.slice(separator + 1)
-}
 
 export default class Run extends BaseCommand {
   // Everything after `--` is the child command + its args (not parsed as flags).
