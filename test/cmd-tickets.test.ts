@@ -1,7 +1,10 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {apiMock, resetApiMock} from './helpers/api-mock'
 import {PID, apiError, capture, envelope, run, runCaptured, runExpectingExit} from './helpers/command'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 
 vi.mock('../src/lib/api', async (io) => {
   const actual = await io<typeof import('../src/lib/api')>()
@@ -12,7 +15,8 @@ vi.mock('../src/lib/config', async (io) => {
   const actual = await io<typeof import('../src/lib/config')>()
   return {...actual, loadConfig: vi.fn(() => ({apiUrl: 'https://api.test', token: 'tok_test'}))}
 })
-vi.mock('node:fs/promises', () => ({readFile: vi.fn(), writeFile: vi.fn()}))
+// Only readFile is faked: attachment-download writes for real, into a temporary directory.
+vi.mock('node:fs/promises', async (io) => ({...(await io<typeof import('node:fs/promises')>()), readFile: vi.fn()}))
 
 import TicketsApprove from '../src/commands/tickets/approve'
 import TicketsAssign from '../src/commands/tickets/assign'
@@ -63,7 +67,6 @@ const PRIORITY_UUID = '77777777-7777-4777-8777-777777777777'
 beforeEach(() => {
   resetApiMock()
   vi.mocked(readFile).mockReset()
-  vi.mocked(writeFile).mockReset()
 })
 
 describe('tickets — full flag coverage', () => {
@@ -172,18 +175,6 @@ describe('tickets — full flag coverage', () => {
     apiMock.get.mockResolvedValue(envelope([{}], {total_pages: 1}))
     const {result} = await runCaptured(TicketsComments, [T, '--project', PID])
     expect((result as {data: unknown[]}).data).toHaveLength(1)
-  })
-
-  it('attachment-download falls back to the server filename', async () => {
-    apiMock.download.mockResolvedValue({data: new Uint8Array([1, 2]), filename: 'server.bin'})
-    await runCaptured(TicketsAttachmentDownload, [T, 'a1', '--project', PID])
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('server.bin', expect.any(Uint8Array))
-  })
-
-  it('attachment-download falls back to the attachment id when no filename is known', async () => {
-    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: undefined})
-    const {result} = await runCaptured(TicketsAttachmentDownload, [T, 'a1', '--project', PID])
-    expect((result as {filename: string}).filename).toBe('a1')
   })
 })
 
@@ -1337,16 +1328,149 @@ describe('tickets attachments', () => {
     expect(apiMock.delete).toHaveBeenCalledWith(`/cli/v1/projects/${PID}/tickets/${T}/attachments/a1`)
     expect((result as {detached: string}).detached).toBe('a1')
   })
+})
 
-  it('attachment-download → writes the bytes to the chosen filename', async () => {
-    apiMock.download.mockResolvedValue({data: new Uint8Array([1, 2, 3, 4]), filename: 'server.png'})
-    const {result, stdout} = await runCaptured(TicketsAttachmentDownload, [
-      T, 'a1', '--project', PID, '--out', '/tmp/cyi', '--filename', 'custom.png',
-    ])
+describe('tickets attachment-download', () => {
+  let out: string
+  const cwd = process.cwd()
+  const bytes = (...values: number[]) => ({data: new Uint8Array(values), filename: 'server.png'})
+  const download = (argv: string[]) => runCaptured(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', out, ...argv])
+
+  beforeEach(() => {
+    out = mkdtempSync(join(tmpdir(), 'cyi-ticket-download-'))
+  })
+  afterEach(() => {
+    process.chdir(cwd)
+    rmSync(out, {recursive: true, force: true})
+  })
+
+  it('writes the bytes to the chosen filename', async () => {
+    apiMock.download.mockResolvedValue(bytes(1, 2, 3, 4))
+    const {result, stdout} = await download(['--filename', 'custom.png'])
     expect(apiMock.download).toHaveBeenCalledWith(`/cli/v1/projects/${PID}/tickets/${T}/attachments/a1/download`)
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('/tmp/cyi/custom.png', expect.any(Uint8Array))
-    expect((result as {bytes: number}).bytes).toBe(4)
+    expect([...readFileSync(join(out, 'custom.png'))]).toEqual([1, 2, 3, 4])
+    expect(result).toEqual({bytes: 4, filename: 'custom.png', path: join(out, 'custom.png')})
     expect(stdout).toContain('Saved 4 bytes')
+  })
+
+  it('keeps a chosen filename with folders as written', async () => {
+    mkdirSync(join(out, 'nested'))
+    apiMock.download.mockResolvedValue(bytes(1))
+    await download(['--filename', 'nested/custom.png'])
+    expect([...readFileSync(join(out, 'nested', 'custom.png'))]).toEqual([1])
+  })
+
+  it('falls back to the server filename', async () => {
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    const {result} = await download([])
+    expect([...readFileSync(join(out, 'server.png'))]).toEqual([1, 2])
+    expect((result as {filename: string}).filename).toBe('server.png')
+  })
+
+  it('does not let a server-sent name with folders escape the chosen folder', async () => {
+    const inner = join(out, 'inner')
+    mkdirSync(inner)
+    apiMock.download.mockResolvedValue({data: new Uint8Array([7]), filename: '../payload'})
+    await runCaptured(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', inner])
+    expect([...readFileSync(join(inner, 'payload'))]).toEqual([7])
+    expect(existsSync(join(out, 'payload'))).toBe(false)
+  })
+
+  it('cuts a server-sent name at backslashes too', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([7]), filename: '..\\..\\payload.exe'})
+    await download([])
+    expect(readdirSync(out)).toEqual(['payload.exe'])
+  })
+
+  it('falls back to the attachment id when the server name is not a file name', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: '..'})
+    const {result} = await download([])
+    expect(readdirSync(out)).toEqual(['a1'])
+    expect((result as {filename: string}).filename).toBe('a1')
+  })
+
+  it('falls back to the attachment id when no filename is known', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: undefined})
+    const {result} = await download([])
+    expect(readdirSync(out)).toEqual(['a1'])
+    expect((result as {filename: string}).filename).toBe('a1')
+  })
+
+  it('keeps the attachment id fallback inside the chosen folder', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: undefined})
+    await runCaptured(TicketsAttachmentDownload, [T, '../a1', '--project', PID, '--out', out])
+    expect(readdirSync(out)).toEqual(['a1'])
+  })
+
+  it('exits 2 and writes nothing when neither name is usable', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: '../'})
+    const {message} = await runExpectingExit(TicketsAttachmentDownload, [T, '..', '--project', PID, '--out', out], 2)
+    expect(message).toContain('pass --filename')
+    expect(readdirSync(out)).toEqual([])
+  })
+
+  it('refuses to overwrite a file already in the current directory and leaves it as it was', async () => {
+    process.chdir(out)
+    writeFileSync('server.png', 'old')
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    const {message} = await runExpectingExit(TicketsAttachmentDownload, [T, 'a1', '--project', PID], 2)
+    expect(message).toContain('Refusing to overwrite server.png; pass --force')
+    expect(readFileSync(join(out, 'server.png'), 'utf8')).toBe('old')
+  })
+
+  it('refuses to overwrite with a chosen filename too', async () => {
+    writeFileSync(join(out, 'custom.png'), 'old')
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    const {message} = await runExpectingExit(TicketsAttachmentDownload, [
+      T, 'a1', '--project', PID, '--out', out, '--filename', 'custom.png',
+    ], 2)
+    expect(message).toContain('pass --force')
+    expect(readFileSync(join(out, 'custom.png'), 'utf8')).toBe('old')
+  })
+
+  it('does not write through a symlink already at the destination', async () => {
+    const target = join(out, 'target.txt')
+    writeFileSync(target, 'untouched')
+    symlinkSync(target, join(out, 'server.png'))
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    await runExpectingExit(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', out], 2)
+    expect(readFileSync(target, 'utf8')).toBe('untouched')
+    expect(lstatSync(join(out, 'server.png')).isSymbolicLink()).toBe(true)
+  })
+
+  it('overwrites an existing file with --force', async () => {
+    writeFileSync(join(out, 'server.png'), 'old')
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    const {stdout} = await download(['--force'])
+    expect([...readFileSync(join(out, 'server.png'))]).toEqual([1, 2])
+    expect(stdout).toContain('Saved 2 bytes')
+  })
+
+  it('overwrites an existing chosen filename with --force', async () => {
+    writeFileSync(join(out, 'custom.png'), 'old')
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    await download(['--filename', 'custom.png', '--force'])
+    expect([...readFileSync(join(out, 'custom.png'))]).toEqual([1, 2])
+  })
+
+  it('refuses to overwrite in --json mode too', async () => {
+    writeFileSync(join(out, 'server.png'), 'old')
+    apiMock.download.mockResolvedValue(bytes(1, 2))
+    await runExpectingExit(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', out, '--json'], 2)
+    expect(readFileSync(join(out, 'server.png'), 'utf8')).toBe('old')
+  })
+
+  it('surfaces a write error other than an existing file', async () => {
+    apiMock.download.mockResolvedValue(bytes(1))
+    const missing = join(out, 'missing')
+    await expect(run(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', missing])).rejects.toMatchObject({code: 'ENOENT'})
+    expect(existsSync(missing)).toBe(false)
+  })
+
+  it('writes nothing on an API error', async () => {
+    apiMock.download.mockRejectedValue(apiError(404, 'R404-TICKET-001', 'not found'))
+    await runExpectingExit(TicketsAttachmentDownload, [T, 'a1', '--project', PID, '--out', out], 5)
+    expect(readdirSync(out)).toEqual([])
   })
 })
 

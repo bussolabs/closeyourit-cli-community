@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.45.3] - 2026-11-29
+
+### Corretto
+
+- **Gli allegati scaricati non sostituiscono più file esistenti.** `tickets attachment-download` e `kb attachment-download` si fermano davanti a un file già presente e lo sostituiscono solo con `--force`. Il nome mandato dal server resta sempre dentro la cartella scelta. Gli script che riscaricano lo stesso allegato devono aggiungere `--force`. (CYCL-89)
+
 ## [0.45.2] - 2026-11-29
 
 ### Corretto

@@ -1,7 +1,10 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {apiMock, resetApiMock} from './helpers/api-mock'
 import {apiError, envelope, runCaptured, runExpectingExit} from './helpers/command'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 
 vi.mock('../src/lib/api', async (io) => {
   const actual = await io<typeof import('../src/lib/api')>()
@@ -12,7 +15,8 @@ vi.mock('../src/lib/config', async (io) => {
   const actual = await io<typeof import('../src/lib/config')>()
   return {...actual, loadConfig: vi.fn(() => ({apiUrl: 'https://api.test', token: 'tok_test'}))}
 })
-vi.mock('node:fs/promises', () => ({readFile: vi.fn(), writeFile: vi.fn()}))
+// Only readFile is faked: attachment-download writes for real, into a temporary directory.
+vi.mock('node:fs/promises', async (io) => ({...(await io<typeof import('node:fs/promises')>()), readFile: vi.fn()}))
 
 import KbAttach from '../src/commands/kb/attach'
 import KbAttachmentDownload from '../src/commands/kb/attachment-download'
@@ -24,7 +28,6 @@ const ID = 'pg-1'
 beforeEach(() => {
   resetApiMock()
   vi.mocked(readFile).mockReset()
-  vi.mocked(writeFile).mockReset()
 })
 
 describe('kb attachments', () => {
@@ -127,40 +130,100 @@ describe('kb attach', () => {
 })
 
 describe('kb attachment-download', () => {
+  let out: string
+  const download = (argv: string[]) => runCaptured(KbAttachmentDownload, [ID, 'a1', '--out', out, ...argv])
+
+  beforeEach(() => {
+    out = mkdtempSync(join(tmpdir(), 'cyi-kb-download-'))
+  })
+  afterEach(() => {
+    rmSync(out, {recursive: true, force: true})
+  })
+
   it('writes the bytes to the chosen name', async () => {
     apiMock.download.mockResolvedValue({data: new Uint8Array([1, 2, 3, 4]), filename: 'server.sh'})
-    const {result, stdout} = await runCaptured(KbAttachmentDownload, [
-      ID, 'a1', '--out', '/tmp/cyi', '--filename', 'custom.sh',
-    ])
+    const {result, stdout} = await download(['--filename', 'custom.sh'])
     expect(apiMock.download).toHaveBeenCalledWith(`/cli/v1/knowledge/pages/${ID}/attachments/a1/download`)
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('/tmp/cyi/custom.sh', expect.any(Uint8Array))
-    expect((result as {bytes: number}).bytes).toBe(4)
+    expect([...readFileSync(join(out, 'custom.sh'))]).toEqual([1, 2, 3, 4])
+    expect(result).toEqual({bytes: 4, filename: 'custom.sh', path: join(out, 'custom.sh')})
     expect(stdout).toContain('Saved 4 bytes')
+  })
+
+  it('keeps a chosen filename with folders as written', async () => {
+    mkdirSync(join(out, 'nested'))
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'server.sh'})
+    await download(['--filename', 'nested/custom.sh'])
+    expect([...readFileSync(join(out, 'nested', 'custom.sh'))]).toEqual([1])
   })
 
   it('falls back to the name the server sends', async () => {
     apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'server.sh'})
-    await runCaptured(KbAttachmentDownload, [ID, 'a1'])
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('server.sh', expect.any(Uint8Array))
+    await download([])
+    expect(readdirSync(out)).toEqual(['server.sh'])
   })
 
   it('does not let a server-sent name escape the chosen folder', async () => {
-    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: '../../etc/cron.d/payload'})
-    await runCaptured(KbAttachmentDownload, [ID, 'a1', '--out', '/tmp/cyi'])
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('/tmp/cyi/payload', expect.any(Uint8Array))
+    const inner = join(out, 'inner')
+    mkdirSync(inner)
+    apiMock.download.mockResolvedValue({data: new Uint8Array([7]), filename: '../../etc/cron.d/payload'})
+    await runCaptured(KbAttachmentDownload, [ID, 'a1', '--out', inner])
+    expect([...readFileSync(join(inner, 'payload'))]).toEqual([7])
+    expect(readdirSync(out)).toEqual(['inner'])
+  })
+
+  it('falls back to the attachment id when the server name is not a file name', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'scripts/..'})
+    await download([])
+    expect(readdirSync(out)).toEqual(['a1'])
   })
 
   it("falls back to the attachment id when no name is known", async () => {
     apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: undefined})
-    await runCaptured(KbAttachmentDownload, [ID, 'a1'])
-    expect(vi.mocked(writeFile)).toHaveBeenCalledWith('a1', expect.any(Uint8Array))
+    await download([])
+    expect(readdirSync(out)).toEqual(['a1'])
+  })
+
+  it('exits 2 and writes nothing when neither name is usable', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: '.'})
+    const {message} = await runExpectingExit(KbAttachmentDownload, [ID, 'x/..', '--out', out], 2)
+    expect(message).toContain('pass --filename')
+    expect(readdirSync(out)).toEqual([])
+  })
+
+  it('refuses to overwrite an existing file and leaves it as it was', async () => {
+    writeFileSync(join(out, 'server.sh'), 'old')
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'server.sh'})
+    const {message} = await runExpectingExit(KbAttachmentDownload, [ID, 'a1', '--out', out], 2)
+    expect(message).toContain(`Refusing to overwrite ${join(out, 'server.sh')}; pass --force`)
+    expect(readFileSync(join(out, 'server.sh'), 'utf8')).toBe('old')
+  })
+
+  it('refuses to overwrite with a chosen filename too', async () => {
+    writeFileSync(join(out, 'custom.sh'), 'old')
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'server.sh'})
+    await runExpectingExit(KbAttachmentDownload, [ID, 'a1', '--out', out, '--filename', 'custom.sh'], 2)
+    expect(readFileSync(join(out, 'custom.sh'), 'utf8')).toBe('old')
+  })
+
+  it('overwrites an existing file with --force', async () => {
+    writeFileSync(join(out, 'server.sh'), 'old')
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1, 2]), filename: 'server.sh'})
+    await download(['--force'])
+    expect([...readFileSync(join(out, 'server.sh'))]).toEqual([1, 2])
+  })
+
+  it('surfaces a write error other than an existing file', async () => {
+    apiMock.download.mockResolvedValue({data: new Uint8Array([1]), filename: 'server.sh'})
+    const missing = join(out, 'missing')
+    await expect(runCaptured(KbAttachmentDownload, [ID, 'a1', '--out', missing])).rejects.toMatchObject({code: 'ENOENT'})
+    expect(existsSync(missing)).toBe(false)
   })
 
   it('exits non-zero on an API error', async () => {
     apiMock.download.mockRejectedValue(apiError(404, 'R404-KNOWLEDGE-002', 'not found'))
-    const {stderr} = await runExpectingExit(KbAttachmentDownload, [ID, 'a1'], 5)
+    const {stderr} = await runExpectingExit(KbAttachmentDownload, [ID, 'a1', '--out', out], 5)
     expect(stderr).toContain('R404-KNOWLEDGE-002')
-    expect(vi.mocked(writeFile)).not.toHaveBeenCalled()
+    expect(readdirSync(out)).toEqual([])
   })
 })
 
