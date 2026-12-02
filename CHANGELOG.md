@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.45.4] - 2026-12-02
+
+### Corretto
+
+- **Fermare `run` ferma anche il programma lanciato.** `cyi run` e `cyi personal run` passano le richieste di chiusura al programma lanciato, aspettano che finisca e ne riportano l'esito. Un programma chiuso da un segnale dà 128 più il numero del segnale (143 per SIGTERM). Se il programma ignora la richiesta, `cyi` resta ad aspettarlo. (CYCL-91)
+
 ## [0.45.3] - 2026-11-29
 
 ### Corretto
