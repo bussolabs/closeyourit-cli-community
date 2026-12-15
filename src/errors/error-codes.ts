@@ -7,6 +7,7 @@ export const ErrorCodes = {
   Config: {
     notFound: 'C000-CFG-001',
     corrupted: 'C000-CFG-002',
+    organizationScope: 'C400-CFG-003',
   },
   Network: {
     requestFailed: 'C000-NET-001',
@@ -60,6 +61,11 @@ export const ErrorCodes = {
   // the project that is missing, it is the server that is older than the command (CYCL-8).
   Knowledge: {
     publishUnavailable: 'C404-KNW-001',
+  },
+  // A guide name that is not among the ones shipped with this CLI (CYCL-81). Local only: guides are
+  // files of the package, the server is never asked.
+  Guide: {
+    notFound: 'C404-GDE-001',
   },
   // A ticket's status and priority, given by code or label and not found in the organization's
   // lookups (or matching more than one entry) — CYCL-34.

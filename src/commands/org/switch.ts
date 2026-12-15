@@ -4,6 +4,8 @@ import {type LoginIdentity, loadStoredConfig, saveConfig, savedLogins, withActiv
 import {deviceLogin} from '../../lib/login'
 
 export default class OrgSwitch extends BaseCommand {
+  protected override readonly changesLogin = true
+
   static description =
     'Switch the active organization. The first time for an organization it signs in through the browser, then it is instant'
 

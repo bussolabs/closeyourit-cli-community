@@ -5,6 +5,8 @@ import {isInsecureRemoteUrl} from '../lib/browser'
 import {deviceLogin} from '../lib/login'
 
 export default class Login extends BaseCommand {
+  protected override readonly changesLogin = true
+
   static description = 'Authenticate via the device flow and store your CLI token'
 
   static examples = ['<%= config.bin %> login', '<%= config.bin %> login --api-url https://staging.closeyour.it']

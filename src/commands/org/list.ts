@@ -9,14 +9,15 @@ export default class OrgList extends BaseCommand {
 
   async run(): Promise<unknown> {
     await this.parse(OrgList)
-    const stored = loadStoredConfig()
+    // Keep the disk default for ordinary listing, but show the effective login when scoped.
+    const stored = process.env.CLOSEYOURIT_ORGANIZATION === undefined ? loadStoredConfig() : this.cfg
     // Built field by field: the saved tokens never leave the config file, not even with --json.
     const organizations = savedLogins(stored).map((login) => ({
       id: login.organization.id,
       name: login.organization.name,
       slug: login.organization.slug,
       account: login.account?.email,
-      active: login.token === stored.token,
+      active: login.organization.id === stored.organization?.id && login.token === stored.token,
     }))
 
     if (!this.jsonEnabled()) {

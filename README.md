@@ -34,6 +34,22 @@ where you pick that organization; after that the switch is instant, because ever
 organization keeps its own saved token. `org list` shows the saved ones, and
 `logout` forgets only the active one.
 
+### Choose an organization for one process
+
+Use the slug from `cyi org list` to run a command with an existing login.
+Other terminals keep their default organization.
+
+```sh
+CLOSEYOURIT_ORGANIZATION=acme cyi org show --json
+CLOSEYOURIT_ORGANIZATION=acme cyi projects list
+```
+
+The slug is case-insensitive. A blank, unknown or ambiguous slug, a different
+API endpoint, or an explicit `CLOSEYOURIT_TOKEN` stops the command before any
+request. The CLI never falls back to the default login. With the variable set,
+`org list` marks the selected login as active. Unset the variable before using
+`login`, `logout` or `org switch` to change saved logins.
+
 ### Headless / CI / agents
 
 Set `CLOSEYOURIT_TOKEN` to a user token (`cyi_u_…`) to authenticate non-interactively, without the
@@ -64,6 +80,8 @@ a visible project; upload/delete also require `artifacts.manage` through the exi
 | `login [--api-url <url>]` | Authenticate via device flow, store the token. |
 | `logout` | Clear the locally stored token and identity. |
 | `whoami` | Show account, organization, token prefix and permissions. |
+| `skills list` | List the agent guides shipped with this CLI version (autonomous work, triage, plan): name and one-line description. Reads the installed package only: no login, no network. |
+| `skills get <name>` | Print one agent guide as written for this CLI version, so the commands it cites are the ones installed. An unknown name lists the available guides and exits 5 (`C404-GDE-001`). No login, no network. |
 | `projects list [--page]` | List visible projects. |
 | `projects show <id\|key>` | Show one project, plus its declared environments and per-environment capabilities. |
 | `projects create <name> --key <key> [--group <id\|name>] [--color] [--description] [--quick-bug-report-enabled]` | Create a project (optionally inside a group). |
@@ -466,6 +484,7 @@ to clear it locally; revoke the token on the server at `/account/cli/tokens`.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
+| `CLOSEYOURIT_ORGANIZATION` | Select a saved organization by slug for this process only. Requires the saved API endpoint and no explicit token. | — |
 | `CLOSEYOURIT_TOKEN` | User token (`cyi_u_…`) for headless/CI/agent use, including the `mcp` server; overrides the stored config token. | — |
 | `CLOSEYOURIT_API_URL` | Runtime backend URL override; successful login persists the token's issuing endpoint. | `https://app.closeyour.it` |
 | `CLOSEYOURIT_CONFIG_DIR` | Directory holding `config.json`. | `~/.config/closeyourit` |

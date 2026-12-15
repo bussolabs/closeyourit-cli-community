@@ -262,3 +262,51 @@ describe('--yes (CYCL-53)', () => {
     expect((apiMock as {confirm?: boolean}).confirm).toBe(false)
   })
 })
+
+describe.each([
+  {action: 'set', method: 'post', command: SecretsSet, arg: 'COLOR=blue'},
+  {action: 'remove', method: 'delete', command: SecretsDelete, arg: 'COLOR'},
+] as const)('secret change $action', ({action, method, command, arg}) => {
+  const args = [arg, '-p', PID, '-e', 'staging']
+
+  it('reports the pending request without claiming success or exposing the value', async () => {
+    apiMock[method].mockResolvedValue(envelope({status: 'pending', action, id: 'request-1', value: 'blue'}))
+    const {stdout} = await runCaptured(command, args)
+    expect(stdout).toContain('pending approval')
+    expect(stdout).toContain('request-1')
+    expect(stdout).not.toMatch(/saved|deleted|blue/)
+    const result = await run(command, [...args, '--json'])
+    expect(result).toMatchObject({pending: true, data: {id: 'request-1'}})
+    expect(result).not.toHaveProperty('deleted')
+    expect(JSON.stringify(result)).not.toContain('blue')
+  })
+
+  it('marks applied changes as complete', async () => {
+    apiMock[method].mockResolvedValue(envelope({name: 'COLOR'}))
+    expect(await run(command, [...args, '--json'])).toMatchObject({pending: false})
+  })
+})
+
+describe('dotenv format', () => {
+  it('handles export, comments, quoted spaces and multiline values', () => {
+    expect(parseEnv("export A = ' x#y ' # note\r\nB=\"first\nsecond\"\nC=a=b # note\nD='\\n'")).toEqual([
+      {name: 'A', value: ' x#y '},
+      {name: 'B', value: 'first\nsecond'},
+      {name: 'C', value: 'a=b'},
+      {name: 'D', value: '\\n'},
+    ])
+  })
+
+  it('rejects broken quoting without disclosing any input', () => {
+    expect(() => parseEnv('A="not closed\nB=2')).toThrow(/^Invalid quoted value on line 1$/)
+    expect(() => parseEnv("A=1\nB='x'y")).toThrow(/^Invalid quoted value on line 2$/)
+  })
+
+  it('round-trips the downloaded bundle without turning data into new assignments', async () => {
+    const values = {A: 'one\nB=other\n', C: ' x # y ', D: 'a\\n"b"\\', E: "'x'", F: '', G: '😀\r\nend', H: 'a=b'}
+    apiMock.get.mockResolvedValue(envelope(values))
+    const {stdout} = await runCaptured(SecretsDownload, ['-p', PID, '-e', 'staging'])
+    expect(stdout).not.toContain('\nB=')
+    expect(parseEnv(stdout)).toEqual(Object.entries(values).map(([name, value]) => ({name, value})))
+  })
+})

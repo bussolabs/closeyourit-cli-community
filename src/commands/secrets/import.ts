@@ -4,24 +4,14 @@ import {Flags} from '@oclif/core'
 import {BaseCommand, environmentFlag, projectFlag} from '../../base'
 import {readStream} from '../../lib/stdin'
 
+import {parseEnv} from '../../lib/env-format'
+
+export {parseEnv}
+
 interface Entry {
   name: string
   value: string
   description?: string
-}
-
-/** Parse a .env text into entries: `KEY=VALUE` lines, skipping blanks and `#` comments. */
-export function parseEnv(text: string): Entry[] {
-  const entries: Entry[] = []
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (line.length === 0 || line.startsWith('#')) continue
-    const eq = line.indexOf('=')
-    if (eq === -1) continue
-    entries.push({name: line.slice(0, eq).trim(), value: line.slice(eq + 1)})
-  }
-
-  return entries
 }
 
 /** Parse JSON: either `{ "NAME": "value" }` or `[{ "name", "value", "description" }]`. */

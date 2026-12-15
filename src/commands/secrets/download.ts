@@ -1,10 +1,11 @@
+import {formatEnv} from '../../lib/env-format'
 import {writePrivateFile} from '../../lib/private-file'
 
 import {Flags} from '@oclif/core'
 import {BaseCommand, environmentFlag, projectFlag} from '../../base'
 
 export default class SecretsDownload extends BaseCommand {
-  static description = 'Download all secrets of an environment as .env or JSON (to a file or stdout). Values with newlines: use --format json. Prefer `cyi run` to avoid writing plaintext to disk.'
+  static description = 'Download all secrets of an environment as .env or JSON (to a file or stdout). Prefer `cyi run` to avoid writing plaintext to disk.'
 
   static examples = [
     '<%= config.bin %> secrets download -p acme-api -e production --out .env',
@@ -26,12 +27,7 @@ export default class SecretsDownload extends BaseCommand {
     )
 
     const map = res.data ?? {}
-    const body =
-      flags.format === 'json'
-        ? JSON.stringify(map, null, 2)
-        : Object.entries(map)
-            .map(([key, value]) => `${key}=${value}`)
-            .join('\n')
+    const body = flags.format === 'json' ? JSON.stringify(map, null, 2) : formatEnv(map)
 
     if (flags.out) {
       await writePrivateFile(flags.out, `${body}\n`)

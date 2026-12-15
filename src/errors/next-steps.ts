@@ -16,6 +16,7 @@ const BY_CODE: Record<string, string[]> = {
   [ErrorCodes.Team.notFound]: ['cyi teams list'],
   [ErrorCodes.Member.notFound]: ['cyi members list'],
   [ErrorCodes.Ticket.notFound]: ['cyi tickets list --project <id|key>'],
+  [ErrorCodes.Guide.notFound]: ['cyi skills list'],
 }
 
 /** Characters a POSIX shell leaves alone; anything else gets single quotes. */

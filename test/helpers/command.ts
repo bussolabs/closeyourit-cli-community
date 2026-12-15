@@ -1,6 +1,6 @@
 import {Config} from '@oclif/core'
 import {fileURLToPath} from 'node:url'
-import {expect, vi} from 'vitest'
+import {beforeAll, expect, vi} from 'vitest'
 import {ApiRequestError} from '../../src/lib/api'
 import type {Envelope} from '../../src/lib/api'
 
@@ -14,11 +14,15 @@ export const GID = '33333333-3333-4333-8333-333333333333' // group
 export const TID = '44444444-4444-4444-8444-444444444444' // team
 export const MID = '55555555-5555-4555-8555-555555555555' // member / misc
 
-let cached: Config | undefined
+let cached: Config
 
-/** Load the real oclif Config once (reads package.json + dist/commands). Cached across tests. */
+// Discover the compiled commands once, outside the first test's timer. A timed-out
+// discovery can otherwise restore its console spies while the next test is running.
+beforeAll(async () => {
+  cached = await Config.load(root)
+})
+
 export async function testConfig(): Promise<Config> {
-  cached ??= await Config.load(root)
   return cached
 }
 

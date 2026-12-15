@@ -1,3 +1,4 @@
+import {withoutValue} from '../../lib/vault-requests'
 import {Args, Flags} from '@oclif/core'
 import {BaseCommand, environmentFlag, projectFlag} from '../../base'
 import {readSecretValue} from '../../lib/secret-value'
@@ -37,12 +38,17 @@ export default class SecretsSet extends BaseCommand {
       {environment: flags.environment, name, value, description: flags.description},
     )
 
+    if (res.data?.status === 'pending') {
+      if (!this.jsonEnabled()) this.log(`Secret ${name.toUpperCase()} pending approval (request ${res.data.id}).`)
+      return {data: withoutValue(res.data), pending: true}
+    }
+
     if (!this.jsonEnabled()) {
       this.log(`Secret ${String(name).toUpperCase()} saved (${flags.environment}).`)
       this.logConsolidationHint(res.meta?.consolidation)
     }
 
-    return res
+    return {...res, pending: false}
   }
 
   /**

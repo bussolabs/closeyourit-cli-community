@@ -65,12 +65,16 @@ export abstract class BaseCommand extends Command {
     yes: Flags.boolean({description: 'Confirm a dangerous action the server would otherwise refuse (R422-CONFIRM-001)', default: false}),
   }
 
+  // Commands that only read bundled files need neither account data nor the network update check.
+  protected readonly localOnly: boolean = false
+  protected readonly changesLogin: boolean = false
   protected cfg!: CliConfig
   protected api!: CliApi
 
   public async init(): Promise<void> {
     await super.init()
-    this.cfg = loadConfig()
+    if (this.localOnly) return
+    this.cfg = loadConfig({changesLogin: this.changesLogin})
     this.api = new CliApi(this.cfg)
     // stderr even in --json mode: stdout stays machine-readable, and an agent reading the output
     // still learns that its flags may be stale.

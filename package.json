@@ -1,6 +1,6 @@
 {
   "name": "@bussolabs/closeyourit-cli",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "CLI for CloseYourIt — manage org, errors, tokens and tickets with your user token",
   "publishConfig": {
     "access": "public"
@@ -17,6 +17,7 @@
   "files": [
     "/bin",
     "/dist",
+    "/guides",
     "/oclif.manifest.json",
     "/opencli.json"
   ],
@@ -218,6 +219,9 @@
       },
       "guidance": {
         "description": "Project guidance: effective references and procedures (resolved by the backend)"
+      },
+      "skills": {
+        "description": "Agent guides shipped with this CLI version: list them, print one (local, no login)"
       },
       "matrix": {
         "description": "Product feature × platform matrix: categories, features, cells"

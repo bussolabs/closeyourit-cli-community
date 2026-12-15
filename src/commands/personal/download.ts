@@ -1,10 +1,11 @@
+import {formatEnv} from '../../lib/env-format'
 import {writePrivateFile} from '../../lib/private-file'
 
 import {Flags} from '@oclif/core'
 import {BaseCommand} from '../../base'
 
 export default class PersonalDownload extends BaseCommand {
-  static description = 'Download all your personal secrets as .env or JSON (to a file or stdout). Values with newlines: use --format json. Prefer `cyi personal run` to avoid writing plaintext to disk.'
+  static description = 'Download all your personal secrets as .env or JSON (to a file or stdout). Prefer `cyi personal run` to avoid writing plaintext to disk.'
 
   static examples = [
     '<%= config.bin %> personal download --out .env',
@@ -21,12 +22,7 @@ export default class PersonalDownload extends BaseCommand {
     const res = await this.api.get<Record<string, string>>('/cli/v1/personal_secrets/bundle')
 
     const map = res.data ?? {}
-    const body =
-      flags.format === 'json'
-        ? JSON.stringify(map, null, 2)
-        : Object.entries(map)
-            .map(([key, value]) => `${key}=${value}`)
-            .join('\n')
+    const body = flags.format === 'json' ? JSON.stringify(map, null, 2) : formatEnv(map)
 
     if (flags.out) {
       await writePrivateFile(flags.out, `${body}\n`)

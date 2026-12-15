@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-15
+
+### Aggiunto
+
+- Con `CLOSEYOURIT_ORGANIZATION` scegli un’organizzazione già collegata per il singolo processo. Le altre sessioni mantengono la loro scelta. Se il nome è ambiguo, manca un accesso o c’è un conflitto con server o token, il comando si ferma prima della richiesta (CYCL-97).
+
+- Con `skills list` e `skills get <nome>` leggi le guide per gli agenti incluse nella versione della CLI installata, anche senza accesso alla rete (CYCL-81).
+
+### Corretto
+
+- Import ed export di progetto e personali conservano spazi, # e righe multiple. Nell’importazione env le virgolette esterne delimitano il valore. Per conservarle come testo usa JSON o racchiudile in virgolette diverse (CYCL-90).
+
+- Quando serve una seconda approvazione, `secrets set` e `secrets delete` mostrano il numero della richiesta e non dichiarano la modifica già applicata. Il risultato JSON include `pending` (CYCL-87).
+
 ## [0.46.0] - 2026-12-15
 
 ### Aggiunto

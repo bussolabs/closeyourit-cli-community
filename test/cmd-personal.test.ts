@@ -353,3 +353,13 @@ describe('personal in --json mode and with a null envelope', () => {
     expect(passedEnv.PATH).toBe(process.env.PATH)
   })
 })
+
+it('preserves personal multiline values from download through import', async () => {
+  const value = ' one\nNEXT=two # three '
+  apiMock.get.mockResolvedValue(envelope({WORDS: value}))
+  const {stdout} = await runCaptured(PersonalDownload, [])
+  vi.mocked(readStream).mockResolvedValue(stdout)
+  apiMock.post.mockResolvedValue(envelope({imported: 1}))
+  await runCaptured(PersonalImport, [])
+  expect(apiMock.post).toHaveBeenCalledWith(base + '/import', {variables: [{name: 'WORDS', value}]})
+})

@@ -2,6 +2,8 @@ import {BaseCommand} from '../base'
 import {clearToken} from '../lib/config'
 
 export default class Logout extends BaseCommand {
+  protected override readonly changesLogin = true
+
   static description = 'Clear the locally stored token and identity'
 
   static examples = ['<%= config.bin %> logout']

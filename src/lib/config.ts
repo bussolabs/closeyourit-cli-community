@@ -130,11 +130,41 @@ function sameEndpoint(left: string, right: string): boolean {
   }
 }
 
-/** Explicit environment credentials belong to the explicitly selected runtime endpoint. */
-export function loadConfig(): CliConfig {
+function scopeError(reason: string): ApiRequestError {
+  return new ApiRequestError(400, ErrorCodes.Config.organizationScope, `CLOSEYOURIT_ORGANIZATION: ${reason}`)
+}
+
+/** Reject before a device flow starts, and again at the file boundary. */
+function assertLoginWritable(): void {
+  if (process.env.CLOSEYOURIT_ORGANIZATION !== undefined) {
+    throw scopeError('unset it before running login, logout or org switch.')
+  }
+}
+
+/** A process override may only select one saved login from the original issuer. */
+export function loadConfig({changesLogin = false} = {}): CliConfig {
+  if (changesLogin) assertLoginWritable()
   const stored = loadStoredConfig()
   const apiUrl = envApiUrl() ?? stored.apiUrl
   const matched = sameEndpoint(apiUrl, stored.apiUrl)
+  const slug = process.env.CLOSEYOURIT_ORGANIZATION?.trim().toLowerCase()
+  if (slug !== undefined) {
+    if (!slug) throw scopeError('provide a non-empty organization slug.')
+    if (envToken()) throw scopeError('cannot be combined with CLOSEYOURIT_TOKEN.')
+    if (!matched) throw scopeError('the API URL differs from the saved endpoint.')
+    const logins = savedLogins(stored)
+    const matches = logins.filter((login) => login.organization.slug?.toLowerCase() === slug)
+    // The active login is normally a copy of one saved login. A stale copy must not
+    // silently select a different credential for the same organization.
+    const active = activeLogin(stored)
+    const login = matches[0]
+    if (matches.length > 1 || (login && active && sameLogin(login, active) && active.token !== login.token)) {
+      throw scopeError('the slug matches more than one saved login.')
+    }
+    if (!login?.token?.trim()) throw scopeError('no saved login for this slug. Unset it and check cyi org list.')
+    return {apiUrl, token: login.token, account: login.account, organization: login.organization, logins}
+  }
+
   return {
     ...stored,
     apiUrl,
@@ -145,6 +175,7 @@ export function loadConfig(): CliConfig {
 }
 
 export function saveConfig(cfg: CliConfig): void {
+  assertLoginWritable()
   const dir = configDir()
   fs.mkdirSync(dir, {recursive: true})
   // Written aside and renamed over the old file: a command reading it at the same time never finds
