@@ -13,6 +13,7 @@ export const ErrorCodes = {
     parseFailed: 'C000-NET-003',
   },
   Project: {
+    pauseUnconfirmed: 'C409-PRJ-001',
     notFound: 'C404-PRJ-001',
   },
   Role: {

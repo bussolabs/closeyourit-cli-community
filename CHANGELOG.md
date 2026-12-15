@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-15
+
+### Aggiunto
+
+- Con `projects update --paused` sospendi un progetto e con `--no-paused` lo riattivi. Usa `--include-paused` in `approvals list` e `approvals review` per vedere anche i ticket sospesi (CYRA-1426).
+
 ## [0.45.4] - 2026-12-02
 
 ### Corretto

@@ -21,6 +21,7 @@ export default class ApprovalsReview extends BaseCommand {
   static examples = ['<%= config.bin %> approvals review', '<%= config.bin %> approvals review --state review --project CYRA']
 
   static flags = {
+    'include-paused': Flags.boolean({description: 'Include tickets from paused projects'}),
     state: Flags.string({description: 'Only one kind of wait', options: [...APPROVAL_STATES]}),
     project: Flags.string({char: 'p', description: 'Only one project (its key)'}),
   }
@@ -34,7 +35,7 @@ export default class ApprovalsReview extends BaseCommand {
       )
     }
 
-    const res = await fetchApprovals(this.api, {state: flags.state, project: flags.project})
+    const res = await fetchApprovals(this.api, {includePaused: flags['include-paused'], state: flags.state, project: flags.project})
     const rows = (Array.isArray(res.data) ? res.data : []).filter((row) => !isDeferred(row))
     if (rows.length === 0) {
       this.log('Nothing is waiting for your decision.')

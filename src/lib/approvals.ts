@@ -75,6 +75,7 @@ export interface ApprovalDetail {
 }
 
 export interface ApprovalFilters {
+  includePaused?: boolean
   state?: string
   project?: string
   agent?: string
@@ -89,6 +90,7 @@ export interface ApprovalTarget {
 /** Read the queue, oldest first. Not paginated: the server caps it at 500 rows. */
 export function fetchApprovals(api: CliApi, filters: ApprovalFilters = {}): Promise<Envelope<ApprovalRow[]>> {
   const params = new URLSearchParams()
+  if (filters.includePaused) params.set('include_paused', '1')
   if (filters.state) params.set('state', filters.state)
   if (filters.project) params.set('project', filters.project)
   if (filters.agent) params.set('agent_id', filters.agent)

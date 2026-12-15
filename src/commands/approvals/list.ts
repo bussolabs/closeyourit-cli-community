@@ -13,6 +13,7 @@ export default class ApprovalsList extends BaseCommand {
   ]
 
   static flags = {
+    'include-paused': Flags.boolean({description: 'Include tickets from paused projects'}),
     state: Flags.string({description: 'Only one kind of wait', options: [...APPROVAL_STATES]}),
     project: Flags.string({char: 'p', description: 'Only one project (its key)'}),
     agent: Flags.string({description: 'Only the requests of one agent (its id)'}),
@@ -21,7 +22,7 @@ export default class ApprovalsList extends BaseCommand {
 
   async run(): Promise<unknown> {
     const {flags} = await this.parse(ApprovalsList)
-    const res = await fetchApprovals(this.api, {state: flags.state, project: flags.project, agent: flags.agent})
+    const res = await fetchApprovals(this.api, {includePaused: flags['include-paused'], state: flags.state, project: flags.project, agent: flags.agent})
     const rows = Array.isArray(res.data) ? res.data : []
     const data = flags.all ? rows : rows.filter((row) => !isDeferred(row))
 

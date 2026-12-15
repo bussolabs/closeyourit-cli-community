@@ -16,8 +16,8 @@ export default class ProjectsList extends BaseCommand {
     if (!this.jsonEnabled()) {
       this.log(
         renderTable(
-          ['KEY', 'NAME', 'ID'],
-          projects.map((project) => [String(project.key ?? ''), String(project.name ?? ''), String(project.id ?? '')]),
+          ['KEY', 'NAME', 'ID', 'PAUSED'],
+          projects.map((project) => [String(project.key ?? ''), String(project.name ?? ''), String(project.id ?? ''), project.paused ? 'yes' : '']),
         ),
       )
     }
