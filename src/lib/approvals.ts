@@ -31,7 +31,14 @@ export type Decision = (typeof DECISIONS)[number]
 /** The phase of a stopped piece of work: there approve means "retry" and reject means "cancel". */
 export const REVIEW_BLOCKED = 'review_blocked'
 
+interface StopReason {
+  kind?: string
+  phase?: string | null
+  reason?: string | null
+}
+
 export interface ApprovalRow {
+  stop_reason?: StopReason | null
   key?: string
   kind?: string
   state?: string
@@ -71,6 +78,7 @@ export interface ApprovalDetail {
   report?: {version?: unknown; author?: unknown; body?: string; created_at?: string} | null
   questions?: ApprovalQuestion[]
   blocked_review?: string | null
+  stop_reason?: StopReason | null
   secret_change?: Record<string, unknown> | null
 }
 
@@ -219,7 +227,13 @@ export function approvalRow(row: ApprovalRow): string[] {
 }
 
 export function renderApprovalTable(rows: ApprovalRow[]): string {
-  return renderTable(APPROVAL_HEADERS, rows.map((row) => approvalRow(row)))
+  const showReason = rows.some((row) => row.stop_reason?.reason?.trim())
+  const headers = showReason ? [...APPROVAL_HEADERS, 'STOP REASON'] : APPROVAL_HEADERS
+  return renderTable(headers, rows.map((row) => {
+    const cells = approvalRow(row)
+    if (showReason) cells.push(row.stop_reason?.reason?.trim() ?? '')
+    return cells
+  }))
 }
 
 /** Web address of a card: the configured base URL plus the path the server gives. */
@@ -280,7 +294,10 @@ export function renderApprovalDetail(detail: ApprovalDetail, baseUrl: string): s
     lines.push(sanitizeMultiline(detail.report.body))
   }
 
-  if (detail.blocked_review) lines.push(section('Why the work stopped'), sanitizeMultiline(detail.blocked_review))
+  const reason = detail.stop_reason?.reason?.trim()
+  const review = detail.blocked_review?.trim()
+  if (reason || review) lines.push(section('Why the work stopped'), sanitizeMultiline(reason || review))
+  if (reason && review && review !== reason) lines.push(section('Review'), sanitizeMultiline(review))
   const questions = detail.questions ?? []
   if (questions.length > 0) {
     lines.push(section('Questions'))

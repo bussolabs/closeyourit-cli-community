@@ -6,6 +6,8 @@ import {
   isDeferred,
   parseKey,
   parsePicks,
+  renderApprovalDetail,
+  renderApprovalTable,
   reviewApprovals,
   summaryLine,
   webUrl,
@@ -215,5 +217,30 @@ describe('renderApprovalDetail edge cases', () => {
     const io = scripted(['s'])
     const summary = await reviewApprovals(api, rows('agent_plan:p1'), {io, baseUrl: 'https://app.test'})
     expect(summary.skipped).toBe(1)
+  })
+})
+
+describe('approval stop reasons', () => {
+  const reason = 'The job reached its attempt limit.'
+  const stop = {kind: 'attempt_limit', phase: 'autopilot', reason}
+
+  it('shows the reason in the queue and the card without a review', () => {
+    const row = {state: 'review_blocked', stop_reason: stop}
+    expect(renderApprovalTable([row])).toContain(reason)
+    expect(renderApprovalDetail({...plan, stop_reason: stop}, '')).toContain(reason)
+  })
+
+  it('retains the review separately without repeating an identical reason', () => {
+    const detail = {...plan, stop_reason: stop, blocked_review: 'A failing test'}
+    const text = renderApprovalDetail(detail, '')
+    expect(text).toContain(reason)
+    expect(text).toContain('A failing test')
+    expect(renderApprovalDetail({...detail, blocked_review: reason}, '').split(reason)).toHaveLength(2)
+  })
+
+  it('keeps the normal table compact and strips escape sequences from the reason', () => {
+    expect(renderApprovalTable([{title: 'Plan'}])).not.toContain('STOP REASON')
+    const row = {stop_reason: {...stop, reason: '\u001b[31mPaused'}}
+    expect(renderApprovalTable([row])).not.toContain('\u001b')
   })
 })

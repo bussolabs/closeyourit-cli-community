@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-15
+
+### Corretto
+
+- Le approvazioni mostrano il motivo del fermo in elenco e nella scheda anche quando manca la revisione. Se la revisione aggiunge informazioni, resta visibile (CYRA-1224).
+
 ## [0.47.0] - 2026-12-15
 
 ### Aggiunto
