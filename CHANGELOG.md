@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-17
+
+### Added
+
+- `cyi agents attempts resume <tentativo>` scarica la conversazione di un agente, porta il repository sul ramo del ticket e la riapre in Claude sul tuo computer. Se ci sono modifiche non salvate si ferma senza toccarle (CYCL-83).
+- Prepare one task from a selected Gmail, Plaud or Calendar commitment with `tickets intake`.
+- Preview a knowledge rule across repositories and create a missing project task with `kb audit`.
+
 ## [0.48.0] - 2026-12-17
 
 ### Aggiunto

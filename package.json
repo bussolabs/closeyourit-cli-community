@@ -1,6 +1,6 @@
 {
   "name": "@bussolabs/closeyourit-cli",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "description": "CLI for CloseYourIt — manage org, errors, tokens and tickets with your user token",
   "publishConfig": {
     "access": "public"
@@ -168,6 +168,9 @@
       },
       "agents:sessions": {
         "description": "Past agent attempts: search their saved conversations"
+      },
+      "agents:attempts": {
+        "description": "One agent attempt: continue it on this computer in Claude"
       },
       "servers": {
         "description": "Server monitoring fleet (agents, enrollment tokens)"
