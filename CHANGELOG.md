@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-17
+
+### Sicurezza
+
+- Lo strumento che esegue i test passa alla versione 7.3.8, che corregge una falla critica del server di sviluppo. Una regola impedisce di tornare a versioni precedenti della serie 7 (CYCL-98).
+
 ## [0.47.1] - 2026-12-15
 
 ### Corretto
