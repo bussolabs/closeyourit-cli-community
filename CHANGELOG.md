@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-17
+
+### Aggiunto
+
+- `cyi agents sessions search <testo>` trova i tentativi degli agenti degli ultimi 30 giorni che nominano un errore, un file o un testo, con ticket, data e il link al punto trovato (CYRA-1140).
+
 ## [0.47.2] - 2026-12-17
 
 ### Sicurezza

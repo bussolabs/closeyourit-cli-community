@@ -1,6 +1,6 @@
 {
   "name": "@bussolabs/closeyourit-cli",
-  "version": "0.47.2",
+  "version": "0.48.0",
   "description": "CLI for CloseYourIt — manage org, errors, tokens and tickets with your user token",
   "publishConfig": {
     "access": "public"
@@ -165,6 +165,9 @@
       },
       "agents:tokens": {
         "description": "The automator tokens themselves: create, list, revoke (the secret is shown only once)"
+      },
+      "agents:sessions": {
+        "description": "Past agent attempts: search their saved conversations"
       },
       "servers": {
         "description": "Server monitoring fleet (agents, enrollment tokens)"

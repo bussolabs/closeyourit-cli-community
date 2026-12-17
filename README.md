@@ -261,6 +261,7 @@ a visible project; upload/delete also require `artifacts.manage` through the exi
 | `agents tokens list [--page]` | List the org automator tokens (cyi_a_). |
 | `agents tokens create <name>` | Create an org automator token (secret shown only once). |
 | `agents tokens revoke <id> --confirm` | Revoke an org automator token. |
+| `agents sessions search <text>` | Find past attempts whose saved conversation names a text, error code or file path (last 30 days). |
 | `service-accounts list [--page]` | List the service accounts (AI members, CLI-only) in your org. |
 | `service-accounts show <id>` | Show one service account: identity, active token count, and the environments it may read secrets in. |
 | `service-accounts create --name [--handle] [--project <id\|key>…] [--group <id\|name>…] [--role <id\|name>…] [--grant-secrets] [--secret-environment <code>…]` | Create a service account (optionally granting read+write secrets, limited to environment codes). |
